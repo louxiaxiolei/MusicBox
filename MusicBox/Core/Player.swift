@@ -28,6 +28,8 @@ final class Player: ObservableObject {
 
     private let player = AVPlayer()
     private var timeObserver: Any?
+    private var endObserver: NSObjectProtocol?
+    private var interruptionObserver: NSObjectProtocol?
     private var statusObservation: NSKeyValueObservation?
     private var loadTask: Task<Void, Never>?
     /// 下一首的预解析地址（切歌时直接用，不用再等取址）
@@ -45,7 +47,8 @@ final class Player: ObservableObject {
             Task { @MainActor in self?.tick(t) }
         }
 
-        NotificationCenter.default.addObserver(
+        // 注意：block 式观察者的 token 必须存住，丢弃会被立即释放、观察随之注销
+        endObserver = NotificationCenter.default.addObserver(
             forName: .AVPlayerItemDidPlayToEndTime, object: nil, queue: .main
         ) { [weak self] note in
             let item = note.object as AnyObject?
@@ -61,7 +64,7 @@ final class Player: ObservableObject {
             }
         }
 
-        NotificationCenter.default.addObserver(
+        interruptionObserver = NotificationCenter.default.addObserver(
             forName: AVAudioSession.interruptionNotification, object: nil, queue: .main
         ) { [weak self] note in
             let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
